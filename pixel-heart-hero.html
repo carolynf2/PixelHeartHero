@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixel Heart Hero</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Press Start 2P', monospace;
+            background: linear-gradient(45deg, #1a1a2e, #16213e);
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        #gameContainer {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            padding: 20px;
+        }
+        
+        #gameTitle {
+            font-size: 24px;
+            color: #ff6b6b;
+            text-shadow: 2px 2px 0px #000;
+            margin-bottom: 20px;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+        
+        @keyframes glow {
+            from { text-shadow: 2px 2px 0px #000, 0 0 10px #ff6b6b; }
+            to { text-shadow: 2px 2px 0px #000, 0 0 20px #ff6b6b, 0 0 30px #ff6b6b; }
+        }
+        
+        #gameCanvas {
+            border: 4px solid #4ecdc4;
+            background: #0f3460;
+            image-rendering: pixelated;
+            box-shadow: 0 0 20px rgba(78, 205, 196, 0.5);
+        }
+        
+        #uiPanel {
+            display: flex;
+            gap: 20px;
+            margin-top: 20px;
+            align-items: center;
+        }
+        
+        #heartRateSection {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        #heartRate {
+            font-size: 18px;
+            color: #ff6b6b;
+        }
+        
+        #heartRateInput {
+            width: 80px;
+            padding: 5px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            background: #0f3460;
+            border: 2px solid #4ecdc4;
+            color: #fff;
+            text-align: center;
+        }
+        
+        #healthBarContainer {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        #healthBar {
+            width: 200px;
+            height: 20px;
+            border: 2px solid #fff;
+            background: #333;
+            position: relative;
+        }
+        
+        #healthFill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff6b6b, #ff8e8e);
+            transition: width 0.3s ease;
+            width: 100%;
+        }
+        
+        #powerUpIndicator {
+            font-size: 12px;
+            color: #4ecdc4;
+            text-align: center;
+        }
+        
+        #cameraSection {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        #cameraButton, #manualButton {
+            padding: 10px 15px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 8px;
+            background: #4ecdc4;
+            border: none;
+            color: #0f3460;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        #cameraButton:hover, #manualButton:hover {
+            background: #6ee8df;
+            transform: translateY(-2px);
+        }
+        
+        #videoContainer {
+            position: absolute;
+            top: -9999px;
+            left: -9999px;
+        }
+        
+        #video {
+            width: 320px;
+            height: 240px;
+        }
+        
+        #gameStats {
+            display: flex;
+            gap: 15px;
+            font-size: 10px;
+            color: #4ecdc4;
+        }
+        
+        .pixel-button {
+            background: #ff6b6b;
+            border: 2px solid #fff;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 8px;
+            padding: 8px 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .pixel-button:hover {
+            background: #ff8e8e;
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <h1 id="gameTitle">PIXEL HEART HERO</h1>
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div id="uiPanel">
+            <div id="heartRateSection">
+                <div id="heartRate">❤️ BPM: <span id="bpmValue">70</span></div>
+                <input type="number" id="heartRateInput" placeholder="BPM" min="40" max="200" value="70">
+            </div>
+            
+            <div id="healthBarContainer">
+                <div>HEALTH</div>
+                <div id="healthBar">
+                    <div id="healthFill"></div>
+                </div>
+                <div id="powerUpIndicator">Normal State</div>
+            </div>
+            
+            <div id="cameraSection">
+                <button id="cameraButton">📷 Camera HR</button>
+                <button id="manualButton">✋ Manual HR</button>
+            </div>
+            
+            <div id="gameStats">
+                <div>Level: <span id="levelValue">1</span></div>
+                <div>Area: <span id="areaValue">Forest</span></div>
+                <div>Score: <span id="scoreValue">0</span></div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="videoContainer">
+        <video id="video" autoplay></video>
+        <canvas id="hiddenCanvas" width="320" height="240"></canvas>
+    </div>
+
+    <script>
+        // Game state
+        const gameState = {
+            heartRate: 70,
+            health: 100,
+            maxHealth: 100,
+            level: 1,
+            area: 'Forest',
+            score: 0,
+            powerUpActive: false,
+            powerUpType: 'none',
+            cameraActive: false,
+            manualMode: true,
+            player: {
+                x: 400,
+                y: 300,
+                width: 32,
+                height: 32,
+                speed: 2,
+                direction: 'down',
+                frame: 0,
+                animationTimer: 0
+            },
+            enemies: [],
+            powerUps: [],
+            keys: {},
+            lastTime: 0
+        };
+
+        // Canvas setup
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+
+        // Heart rate detection
+        let video, hiddenCanvas, hiddenCtx;
+        let heartRateInterval;
+        let pixelData = [];
+        let frameCount = 0;
+
+        // UI elements
+        const bpmDisplay = document.getElementById('bpmValue');
+        const heartRateInput = document.getElementById('heartRateInput');
+        const healthFill = document.getElementById('healthFill');
+        const powerUpIndicator = document.getElementById('powerUpIndicator');
+        const levelDisplay = document.getElementById('levelValue');
+        const areaDisplay = document.getElementById('areaValue');
+        const scoreDisplay = document.getElementById('scoreValue');
+        const cameraButton = document.getElementById('cameraButton');
+        const manualButton = document.getElementById('manualButton');
+
+        // Initialize game
+        function init() {
+            setupEventListeners();
+            generateEnemies();
+            generatePowerUps();
+            gameLoop();
+        }
+
+        function setupEventListeners() {
+            // Keyboard controls
+            document.addEventListener('keydown', (e) => {
+                gameState.keys[e.key.toLowerCase()] = true;
+            });
+            
+            document.addEventListener('keyup', (e) => {
+                gameState.keys[e.key.toLowerCase()] = false;
+            });
+
+            // Manual heart rate input
+            heartRateInput.addEventListener('input', (e) => {
+                if (gameState.manualMode) {
+                    const bpm = parseInt(e.target.value) || 70;
+                    updateHeartRate(Math.max(40, Math.min(200, bpm)));
+                }
+            });
+
+            // Camera heart rate detection
+            cameraButton.addEventListener('click', startCameraHeartRate);
+            manualButton.addEventListener('click', () => {
+                stopCameraHeartRate();
+                gameState.manualMode = true;
+                manualButton.textContent = '✋ Manual (Active)';
+                cameraButton.textContent = '📷 Camera HR';
+            });
+        }
+
+        function updateHeartRate(bpm) {
+            gameState.heartRate = bpm;
+            bpmDisplay.textContent = bpm;
+            
+            // Update health based on heart rate
+            const healthPercentage = Math.min(100, (bpm - 40) / 120 * 100);
+            gameState.health = (healthPercentage / 100) * gameState.maxHealth;
+            healthFill.style.width = healthPercentage + '%';
+            
+            // Update power-up state
+            updatePowerUpState(bpm);
+        }
+
+        function updatePowerUpState(bpm) {
+            if (bpm >= 120) {
+                gameState.powerUpActive = true;
+                gameState.powerUpType = 'speed';
+                powerUpIndicator.textContent = '⚡ SPEED BOOST!';
+                powerUpIndicator.style.color = '#ffff00';
+                gameState.player.speed = 4;
+            } else if (bpm >= 100) {
+                gameState.powerUpActive = true;
+                gameState.powerUpType = 'strength';
+                powerUpIndicator.textContent = '💪 STRENGTH UP!';
+                powerUpIndicator.style.color = '#ff8800';
+                gameState.player.speed = 3;
+            } else if (bpm >= 90) {
+                gameState.powerUpActive = true;
+                gameState.powerUpType = 'health';
+                powerUpIndicator.textContent = '❤️ HEALTH REGEN!';
+                powerUpIndicator.style.color = '#ff6b6b';
+                gameState.player.speed = 2.5;
+            } else {
+                gameState.powerUpActive = false;
+                gameState.powerUpType = 'none';
+                powerUpIndicator.textContent = 'Normal State';
+                powerUpIndicator.style.color = '#4ecdc4';
+                gameState.player.speed = 2;
+            }
+        }
+
+        // Camera-based heart rate detection
+        async function startCameraHeartRate() {
+            try {
+                video = document.getElementById('video');
+                hiddenCanvas = document.getElementById('hiddenCanvas');
+                hiddenCtx = hiddenCanvas.getContext('2d');
+                
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { width: 320, height: 240 } 
+                });
+                
+                video.srcObject = stream;
+                gameState.cameraActive = true;
+                gameState.manualMode = false;
+                
+                cameraButton.textContent = '📷 Camera (Active)';
+                manualButton.textContent = '✋ Manual HR';
+                
+                video.addEventListener('loadeddata', startHeartRateDetection);
+                
+            } catch (err) {
+                console.error('Camera access denied:', err);
+                alert('Camera access required for heart rate detection. Using manual mode.');
+            }
+        }
+
+        function stopCameraHeartRate() {
+            if (video && video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+            }
+            if (heartRateInterval) {
+                clearInterval(heartRateInterval);
+            }
+            gameState.cameraActive = false;
+            pixelData = [];
+            frameCount = 0;
+        }
+
+        function startHeartRateDetection() {
+            heartRateInterval = setInterval(() => {
+                if (gameState.cameraActive) {
+                    detectHeartRate();
+                }
+            }, 100);
+        }
+
+        function detectHeartRate() {
+            hiddenCtx.drawImage(video, 0, 0, 320, 240);
+            const imageData = hiddenCtx.getImageData(0, 0, 320, 240);
+            const data = imageData.data;
+            
+            let sum = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                sum += data[i]; // Red channel
+            }
+            
+            const average = sum / (data.length / 4);
+            pixelData.push(average);
+            
+            if (pixelData.length > 300) { // 30 seconds of data
+                pixelData.shift();
+                const bpm = calculateBPM(pixelData);
+                if (bpm > 0) {
+                    updateHeartRate(bpm);
+                }
+            }
+        }
+
+        function calculateBPM(data) {
+            // Simple peak detection algorithm
+            const peaks = [];
+            for (let i = 1; i < data.length - 1; i++) {
+                if (data[i] > data[i - 1] && data[i] > data[i + 1]) {
+                    peaks.push(i);
+                }
+            }
+            
+            if (peaks.length < 2) return 0;
+            
+            const intervals = [];
+            for (let i = 1; i < peaks.length; i++) {
+                intervals.push(peaks[i] - peaks[i - 1]);
+            }
+            
+            const avgInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+            const bpm = (60 * 10) / (avgInterval * 0.1); // 10 fps, 0.1 second intervals
+            
+            return Math.max(50, Math.min(180, Math.round(bpm)));
+        }
+
+        // Game entities
+        function generateEnemies() {
+            for (let i = 0; i < 5; i++) {
+                gameState.enemies.push({
+                    x: Math.random() * (canvas.width - 32),
+                    y: Math.random() * (canvas.height - 32),
+                    width: 24,
+                    height: 24,
+                    speed: 0.5 + Math.random() * 0.5,
+                    health: 30,
+                    maxHealth: 30,
+                    direction: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function generatePowerUps() {
+            for (let i = 0; i < 3; i++) {
+                gameState.powerUps.push({
+                    x: Math.random() * (canvas.width - 20),
+                    y: Math.random() * (canvas.height - 20),
+                    width: 16,
+                    height: 16,
+                    type: ['health', 'speed', 'strength'][Math.floor(Math.random() * 3)],
+                    collected: false,
+                    pulse: 0
+                });
+            }
+        }
+
+        // Game logic
+        function update(deltaTime) {
+            updatePlayer(deltaTime);
+            updateEnemies(deltaTime);
+            updatePowerUps(deltaTime);
+            checkCollisions();
+            updateUI();
+        }
+
+        function updatePlayer(deltaTime) {
+            const player = gameState.player;
+            let moved = false;
+            
+            if (gameState.keys['w'] || gameState.keys['arrowup']) {
+                player.y -= player.speed;
+                player.direction = 'up';
+                moved = true;
+            }
+            if (gameState.keys['s'] || gameState.keys['arrowdown']) {
+                player.y += player.speed;
+                player.direction = 'down';
+                moved = true;
+            }
+            if (gameState.keys['a'] || gameState.keys['arrowleft']) {
+                player.x -= player.speed;
+                player.direction = 'left';
+                moved = true;
+            }
+            if (gameState.keys['d'] || gameState.keys['arrowright']) {
+                player.x += player.speed;
+                player.direction = 'right';
+                moved = true;
+            }
+            
+            // Keep player in bounds
+            player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+            player.y = Math.max(0, Math.min(canvas.height - player.height, player.y));
+            
+            // Animation
+            if (moved) {
+                player.animationTimer += deltaTime;
+                if (player.animationTimer > 200) {
+                    player.frame = (player.frame + 1) % 4;
+                    player.animationTimer = 0;
+                }
+            }
+        }
+
+        function updateEnemies(deltaTime) {
+            gameState.enemies.forEach(enemy => {
+                // Simple AI - move towards player
+                const dx = gameState.player.x - enemy.x;
+                const dy = gameState.player.y - enemy.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance > 0) {
+                    enemy.x += (dx / distance) * enemy.speed;
+                    enemy.y += (dy / distance) * enemy.speed;
+                }
+            });
+        }
+
+        function updatePowerUps(deltaTime) {
+            gameState.powerUps.forEach(powerUp => {
+                powerUp.pulse += deltaTime * 0.01;
+            });
+        }
+
+        function checkCollisions() {
+            // Player vs enemies
+            gameState.enemies.forEach((enemy, index) => {
+                if (isColliding(gameState.player, enemy)) {
+                    // Deal damage based on heart rate
+                    const damage = gameState.powerUpActive ? 50 : 25;
+                    enemy.health -= damage;
+                    
+                    if (enemy.health <= 0) {
+                        gameState.enemies.splice(index, 1);
+                        gameState.score += 100;
+                        
+                        // Spawn new enemy
+                        gameState.enemies.push({
+                            x: Math.random() * (canvas.width - 32),
+                            y: Math.random() * (canvas.height - 32),
+                            width: 24,
+                            height: 24,
+                            speed: 0.5 + Math.random() * 0.5,
+                            health: 30,
+                            maxHealth: 30,
+                            direction: Math.random() * Math.PI * 2
+                        });
+                    }
+                }
+            });
+            
+            // Player vs power-ups
+            gameState.powerUps.forEach((powerUp, index) => {
+                if (!powerUp.collected && isColliding(gameState.player, powerUp)) {
+                    powerUp.collected = true;
+                    gameState.score += 50;
+                    
+                    // Apply power-up effect
+                    if (powerUp.type === 'health') {
+                        gameState.health = Math.min(gameState.maxHealth, gameState.health + 20);
+                    }
+                    
+                    // Respawn power-up
+                    setTimeout(() => {
+                        powerUp.x = Math.random() * (canvas.width - 20);
+                        powerUp.y = Math.random() * (canvas.height - 20);
+                        powerUp.collected = false;
+                    }, 5000);
+                }
+            });
+        }
+
+        function isColliding(rect1, rect2) {
+            return rect1.x < rect2.x + rect2.width &&
+                   rect1.x + rect1.width > rect2.x &&
+                   rect1.y < rect2.y + rect2.height &&
+                   rect1.y + rect1.height > rect2.y;
+        }
+
+        function updateUI() {
+            levelDisplay.textContent = gameState.level;
+            areaDisplay.textContent = gameState.area;
+            scoreDisplay.textContent = gameState.score;
+            
+            // Level progression based on score
+            const newLevel = Math.floor(gameState.score / 500) + 1;
+            if (newLevel > gameState.level) {
+                gameState.level = newLevel;
+                gameState.area = ['Forest', 'Cave', 'Mountain', 'Castle', 'Sky'][Math.min(4, newLevel - 1)];
+            }
+        }
+
+        // Rendering
+        function render() {
+            // Clear canvas
+            ctx.fillStyle = '#0f3460';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw background pattern
+            drawBackground();
+            
+            // Draw game entities
+            drawPlayer();
+            drawEnemies();
+            drawPowerUps();
+            
+            // Draw effects
+            if (gameState.powerUpActive) {
+                drawPowerUpEffect();
+            }
+        }
+
+        function drawBackground() {
+            ctx.fillStyle = '#1a4f72';
+            for (let x = 0; x < canvas.width; x += 64) {
+                for (let y = 0; y < canvas.height; y += 64) {
+                    if ((x + y) % 128 === 0) {
+                        ctx.fillRect(x, y, 64, 64);
+                    }
+                }
+            }
+        }
+
+        function drawPlayer() {
+            const player = gameState.player;
+            
+            // Body
+            ctx.fillStyle = '#4ecdc4';
+            ctx.fillRect(player.x + 8, player.y + 12, 16, 20);
+            
+            // Head
+            ctx.fillStyle = '#ffd93d';
+            ctx.fillRect(player.x + 10, player.y + 4, 12, 12);
+            
+            // Eyes
+            ctx.fillStyle = '#000';
+            ctx.fillRect(player.x + 12, player.y + 7, 2, 2);
+            ctx.fillRect(player.x + 18, player.y + 7, 2, 2);
+            
+            // Weapon (if power-up active)
+            if (gameState.powerUpActive) {
+                ctx.fillStyle = '#ff6b6b';
+                ctx.fillRect(player.x + 4, player.y + 16, 4, 12);
+            }
+        }
+
+        function drawEnemies() {
+            gameState.enemies.forEach(enemy => {
+                // Body
+                ctx.fillStyle = '#e74c3c';
+                ctx.fillRect(enemy.x + 4, enemy.y + 8, 16, 16);
+                
+                // Eyes
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(enemy.x + 6, enemy.y + 10, 3, 3);
+                ctx.fillRect(enemy.x + 15, enemy.y + 10, 3, 3);
+                
+                // Health bar
+                ctx.fillStyle = '#333';
+                ctx.fillRect(enemy.x, enemy.y - 4, 24, 3);
+                ctx.fillStyle = '#e74c3c';
+                ctx.fillRect(enemy.x, enemy.y - 4, (enemy.health / enemy.maxHealth) * 24, 3);
+            });
+        }
+
+        function drawPowerUps() {
+            gameState.powerUps.forEach(powerUp => {
+                if (!powerUp.collected) {
+                    const pulse = Math.sin(powerUp.pulse) * 0.3 + 1;
+                    const size = 16 * pulse;
+                    const offset = (16 - size) / 2;
+                    
+                    let color = '#4ecdc4';
+                    if (powerUp.type === 'health') color = '#ff6b6b';
+                    if (powerUp.type === 'speed') color = '#ffff00';
+                    if (powerUp.type === 'strength') color = '#ff8800';
+                    
+                    ctx.fillStyle = color;
+                    ctx.fillRect(powerUp.x + offset, powerUp.y + offset, size, size);
+                    
+                    // Glow effect
+                    ctx.shadowColor = color;
+                    ctx.shadowBlur = 10;
+                    ctx.fillRect(powerUp.x + offset, powerUp.y + offset, size, size);
+                    ctx.shadowBlur = 0;
+                }
+            });
+        }
+
+        function drawPowerUpEffect() {
+            ctx.globalAlpha = 0.3;
+            ctx.fillStyle = gameState.powerUpType === 'speed' ? '#ffff00' : 
+                           gameState.powerUpType === 'strength' ? '#ff8800' : '#ff6b6b';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.globalAlpha = 1;
+        }
+
+        // Game loop
+        function gameLoop(currentTime) {
+            const deltaTime = currentTime - gameState.lastTime;
+            gameState.lastTime = currentTime;
+            
+            update(deltaTime);
+            render();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start the game
+        init();
+    </script>
+</body>
+</html>
